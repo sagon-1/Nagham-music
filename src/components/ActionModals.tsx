@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import {
+  ArrowDownToLine,
+  Check,
   Heart,
   ListEnd,
   ListMusic,
@@ -22,11 +24,13 @@ import { TrackRow } from './TrackRow';
 interface TrackActionSheetProps {
   track: Track | null;
   isLiked: boolean;
+  isDownloaded?: boolean;
   onClose: () => void;
   onPlayNext: (track: Track) => void;
   onAddToQueue: (track: Track) => void;
   onStartRadio: (track: Track) => void;
   onToggleLike: (trackId: string) => void;
+  onToggleDownload?: (track: Track) => void;
   onOpenPlaylistPicker: (track: Track) => void;
   onShare: (track: Track) => void;
   onInspectChannel: (track: Track) => void;
@@ -35,11 +39,13 @@ interface TrackActionSheetProps {
 export const TrackActionSheet: React.FC<TrackActionSheetProps> = ({
   track,
   isLiked,
+  isDownloaded = false,
   onClose,
   onPlayNext,
   onAddToQueue,
   onStartRadio,
   onToggleLike,
+  onToggleDownload,
   onOpenPlaylistPicker,
   onShare,
   onInspectChannel,
@@ -73,6 +79,19 @@ export const TrackActionSheet: React.FC<TrackActionSheetProps> = ({
         onOpenPlaylistPicker(track);
       },
     },
+    ...(onToggleDownload
+      ? [
+          {
+            icon: isDownloaded ? Check : ArrowDownToLine,
+            label: isDownloaded ? t.downloadedTrack : t.downloadTrack,
+            active: isDownloaded,
+            onClick: () => {
+              onToggleDownload(track);
+              onClose();
+            },
+          },
+        ]
+      : []),
     {
       icon: Radio,
       label: t.startRadio,
@@ -289,6 +308,7 @@ interface PlaylistDetailModalProps {
   activeTrackId: string | null;
   isPlaying: boolean;
   likedTrackIds: Set<string>;
+  downloadedTrackIds?: Set<string>;
   onClose: () => void;
   onPlayList: (tracks: Track[], shuffle?: boolean) => void;
   onPlayTrack: (track: Track) => void;
@@ -304,6 +324,7 @@ export const PlaylistDetailModal: React.FC<PlaylistDetailModalProps> = ({
   activeTrackId,
   isPlaying,
   likedTrackIds,
+  downloadedTrackIds,
   onClose,
   onPlayList,
   onPlayTrack,
@@ -418,6 +439,7 @@ export const PlaylistDetailModal: React.FC<PlaylistDetailModalProps> = ({
                 isActive={tr.id === activeTrackId}
                 isPlaying={isPlaying}
                 isLiked={likedTrackIds.has(tr.id)}
+                isDownloaded={downloadedTrackIds ? downloadedTrackIds.has(tr.id) : false}
                 onPlay={onPlayTrack}
                 onToggleLike={onToggleLike}
                 onOpenMenu={onOpenTrackMenu}

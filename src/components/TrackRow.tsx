@@ -1,5 +1,5 @@
 import React from 'react';
-import { Heart, MoreVertical } from 'lucide-react';
+import { ArrowDownToLine, Heart, MoreVertical } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { Track } from '../types/music';
 import { formatDuration } from '../utils/formatTime';
@@ -11,6 +11,7 @@ interface TrackRowProps {
   isActive: boolean;
   isPlaying: boolean;
   isLiked: boolean;
+  isDownloaded?: boolean;
   onPlay: (track: Track) => void;
   onToggleLike: (trackId: string) => void;
   onOpenMenu: (track: Track) => void;
@@ -23,6 +24,7 @@ export const TrackRow: React.FC<TrackRowProps> = ({
   isActive,
   isPlaying,
   isLiked,
+  isDownloaded = false,
   onPlay,
   onToggleLike,
   onOpenMenu,
@@ -69,11 +71,19 @@ export const TrackRow: React.FC<TrackRowProps> = ({
             className="block w-full text-start"
           >
             <div
-              className={`truncate text-sm font-semibold ${
+              className={`flex items-center gap-1.5 truncate text-sm font-semibold ${
                 isActive ? 'text-[#ff0033]' : 'text-white'
               }`}
             >
-              {track.title}
+              <span className="truncate">{track.title}</span>
+              {isDownloaded && (
+                <span
+                  title={t.downloadedTrack}
+                  className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400"
+                >
+                  <ArrowDownToLine className="h-2.5 w-2.5" />
+                </span>
+              )}
             </div>
           </button>
           <div className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-400 truncate">

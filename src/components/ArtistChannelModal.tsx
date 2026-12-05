@@ -42,6 +42,7 @@ interface ArtistChannelModalProps {
   activeTrackId: string | null;
   isPlaying: boolean;
   likedTrackIds: Set<string>;
+  downloadedTrackIds?: Set<string>;
   onClose: () => void;
   onPlayTrack: (track: Track, list: Track[]) => void;
   onToggleLike: (trackId: string) => void;
@@ -57,6 +58,7 @@ export const ArtistChannelModal: React.FC<ArtistChannelModalProps> = ({
   activeTrackId,
   isPlaying,
   likedTrackIds,
+  downloadedTrackIds,
   onClose,
   onPlayTrack,
   onToggleLike,
@@ -305,6 +307,7 @@ export const ArtistChannelModal: React.FC<ArtistChannelModalProps> = ({
                       isActive={activeTrackId === tr.id}
                       isPlaying={isPlaying}
                       isLiked={likedTrackIds.has(tr.id)}
+                      isDownloaded={downloadedTrackIds ? downloadedTrackIds.has(tr.id) : false}
                       onPlay={(item) => onPlayTrack(item, displayedTracks)}
                       onToggleLike={onToggleLike}
                       onOpenMenu={onOpenMenu}

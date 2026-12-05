@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDownToLine,
+  Check,
   ChevronDown,
   Clock,
   Heart,
@@ -38,6 +40,7 @@ interface NowPlayingSheetProps {
   volume: number;
   isMuted: boolean;
   isLiked: boolean;
+  isDownloaded?: boolean;
   shuffle: boolean;
   repeatMode: RepeatMode;
   queue: Track[];
@@ -54,6 +57,7 @@ interface NowPlayingSheetProps {
   onVolumeChange: (val: number) => void;
   onToggleMute: () => void;
   onToggleLike: (trackId: string) => void;
+  onToggleDownload?: (track: Track) => void;
   onToggleShuffle: () => void;
   onCycleRepeat: () => void;
   onSelectTrack: (track: Track) => void;
@@ -72,6 +76,7 @@ export const NowPlayingSheet: React.FC<NowPlayingSheetProps> = ({
   volume,
   isMuted,
   isLiked,
+  isDownloaded = false,
   shuffle,
   repeatMode,
   queue,
@@ -88,6 +93,7 @@ export const NowPlayingSheet: React.FC<NowPlayingSheetProps> = ({
   onVolumeChange,
   onToggleMute,
   onToggleLike,
+  onToggleDownload,
   onToggleShuffle,
   onCycleRepeat,
   onSelectTrack,
@@ -395,6 +401,26 @@ export const NowPlayingSheet: React.FC<NowPlayingSheetProps> = ({
                   fill={isLiked ? 'currentColor' : 'none'}
                 />
               </button>
+
+              {onToggleDownload && (
+                <button
+                  type="button"
+                  onClick={() => onToggleDownload(track)}
+                  aria-label={isDownloaded ? t.downloadedTrack : t.downloadTrack}
+                  title={isDownloaded ? t.downloadedTrack : t.downloadTrack}
+                  className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full transition-colors ${
+                    isDownloaded
+                      ? 'text-emerald-400 bg-emerald-500/15'
+                      : 'text-zinc-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  {isDownloaded ? (
+                    <Check className="h-5 w-5" />
+                  ) : (
+                    <ArrowDownToLine className="h-5 w-5" />
+                  )}
+                </button>
+              )}
 
               {showVolumePopover && (
                 <div

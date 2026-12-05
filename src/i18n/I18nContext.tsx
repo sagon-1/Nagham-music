@@ -63,9 +63,13 @@ export interface Translations {
   cancel: string;
   tabLiked: (n: number) => string;
   tabPlaylists: (n: number) => string;
+  tabDownloads: (n: number) => string;
   tabLocal: (n: number) => string;
   tabYouTubeAccount: string;
   emptyLikedHint: string;
+  emptyDownloadsHint: string;
+  deleteAllDownloads: string;
+  allDownloadsClearedToast: string;
   systemPlaylistLabel: string;
   personalPlaylistLabel: string;
   ytAccountPlaylistLabel: string;
@@ -257,9 +261,14 @@ const AR: Translations = {
   cancel: 'إلغاء',
   tabLiked: (n) => `المفضلة (${n})`,
   tabPlaylists: (n) => `قوائم التشغيل (${n})`,
+  tabDownloads: (n) => `المحملة (${n})`,
   tabLocal: (n) => `ملفات الجهاز (${n})`,
   tabYouTubeAccount: 'حسابي في يوتيوب',
   emptyLikedHint: 'اضغط على أيقونة القلب بجانب أي أغنية لحفظها هنا',
+  emptyDownloadsHint:
+    'لا توجد أغاني محملة بعد — يمكنك تحميل أي أغنية بالضغط على زر الخيارات (⋮) واختيار تحميل للاستماع بدون إنترنت',
+  deleteAllDownloads: 'مسح كل التنزيلات',
+  allDownloadsClearedToast: 'تم مسح جميع التنزيلات المحفوظة',
   systemPlaylistLabel: 'قائمة يوتيوب',
   personalPlaylistLabel: 'قائمتك الشخصية',
   ytAccountPlaylistLabel: 'من حسابك في يوتيوب',
@@ -464,10 +473,15 @@ const FR: Translations = {
   cancel: 'Annuler',
   tabLiked: (n) => `Favoris (${n})`,
   tabPlaylists: (n) => `Playlists (${n})`,
+  tabDownloads: (n) => `Téléchargements (${n})`,
   tabLocal: (n) => `Fichiers (${n})`,
   tabYouTubeAccount: 'Mon compte YouTube',
   emptyLikedHint:
     'Touchez l’icône cœur à côté d’un titre pour l’enregistrer ici',
+  emptyDownloadsHint:
+    'Aucun titre téléchargé — touchez le menu (⋮) d’une chanson puis « Télécharger pour écouter hors-ligne »',
+  deleteAllDownloads: 'Supprimer tous les téléchargements',
+  allDownloadsClearedToast: 'Tous les téléchargements ont été effacés',
   systemPlaylistLabel: 'Playlist YouTube',
   personalPlaylistLabel: 'Playlist personnelle',
   ytAccountPlaylistLabel: 'Votre compte YouTube',
@@ -672,9 +686,14 @@ const EN: Translations = {
   cancel: 'Cancel',
   tabLiked: (n) => `Liked (${n})`,
   tabPlaylists: (n) => `Playlists (${n})`,
+  tabDownloads: (n) => `Downloads (${n})`,
   tabLocal: (n) => `Device Files (${n})`,
   tabYouTubeAccount: 'YouTube Account',
   emptyLikedHint: 'Tap the heart icon next to any song to save it here',
+  emptyDownloadsHint:
+    'No downloaded songs yet — tap the menu (⋮) on any track and select "Download for offline playback"',
+  deleteAllDownloads: 'Clear all downloads',
+  allDownloadsClearedToast: 'All downloaded tracks cleared',
   systemPlaylistLabel: 'YouTube Playlist',
   personalPlaylistLabel: 'Personal Playlist',
   ytAccountPlaylistLabel: 'From Your YouTube',

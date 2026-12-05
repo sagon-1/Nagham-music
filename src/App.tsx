@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDownToLine,
   Compass,
   FolderPlus,
   Heart,
@@ -28,6 +29,12 @@ import {
 } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { audioEngine } from './audio/AudioEngine';
+import {
+  deleteOfflineTrack,
+  downloadTrackOffline,
+  getStoredAudioBlob,
+  loadOfflineTracks,
+} from './services/offlineStorage';
 import {
   PlaylistDetailModal,
   PlaylistPickerModal,
@@ -127,6 +134,14 @@ export default function App() {
       } catch {
         // Ignore parse errors
       }
+      try {
+        const offline = loadOfflineTracks();
+        offline.forEach((tr) => {
+          if (tr && tr.id) base[tr.id] = tr;
+        });
+      } catch {
+        // Ignore
+      }
       return base;
     }
   );
@@ -164,8 +179,16 @@ export default function App() {
   });
 
   const [librarySubTab, setLibrarySubTab] = useState<
-    'youtube' | 'liked' | 'playlists' | 'local'
+    'youtube' | 'liked' | 'playlists' | 'local' | 'downloads'
   >('liked');
+
+  const [downloadedTracks, setDownloadedTracks] = useState<Track[]>(() => {
+    return loadOfflineTracks();
+  });
+  const downloadedTrackIds = useMemo(
+    () => new Set(downloadedTracks.map((t) => t.id)),
+    [downloadedTracks]
+  );
 
   // YouTube Account Auth & Personal Data (access token stored strictly in memory)
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -783,24 +806,62 @@ export default function App() {
   }, []);
 
   const playTrack = useCallback(
-    (track: Track, customQueue?: Track[]) => {
-      registerTracks([track]);
+    async (track: Track, customQueue?: Track[]) => {
+      let resolvedTrack = track;
+      if (track.isLocal && !track.localAudioUrl) {
+        const blob = await getStoredAudioBlob(track.id);
+        if (blob) {
+          resolvedTrack = {
+            ...track,
+            localAudioUrl: URL.createObjectURL(blob),
+          };
+        }
+      }
+      registerTracks([resolvedTrack]);
       if (customQueue && customQueue.length > 0) {
         registerTracks(customQueue);
         setQueue(customQueue);
-      } else if (!queue.some((q) => q.id === track.id)) {
-        setQueue((prev) => [track, ...prev]);
+      } else if (!queue.some((q) => q.id === resolvedTrack.id)) {
+        setQueue((prev) => [resolvedTrack, ...prev]);
       }
 
-      setActiveTrack(track);
+      setActiveTrack(resolvedTrack);
       setCurrentTime(0);
-      setDuration(track.duration);
+      setDuration(resolvedTrack.duration);
       setIsPlaying(true);
-      recordRecent(track.id);
-      audioEngine.loadAndPlay(track, true);
+      recordRecent(resolvedTrack.id);
+      audioEngine.loadAndPlay(resolvedTrack, true);
     },
     [queue, recordRecent, registerTracks]
   );
+
+  const handleToggleDownload = useCallback(
+    async (track: Track) => {
+      const isAlready = downloadedTrackIds.has(track.id);
+      if (isAlready) {
+        await deleteOfflineTrack(track.id);
+        setDownloadedTracks((prev) => prev.filter((t) => t.id !== track.id));
+        showToast(t.removeOfflineToast(track.title));
+      } else {
+        const saved = await downloadTrackOffline(track);
+        registerTracks([saved]);
+        setDownloadedTracks((prev) => [
+          saved,
+          ...prev.filter((t) => t.id !== track.id),
+        ]);
+        showToast(t.downloadOfflineToast(track.title));
+      }
+    },
+    [downloadedTrackIds, registerTracks, showToast, t]
+  );
+
+  const handleClearAllDownloads = useCallback(async () => {
+    for (const track of downloadedTracks) {
+      await deleteOfflineTrack(track.id);
+    }
+    setDownloadedTracks([]);
+    showToast(t.allDownloadsClearedToast);
+  }, [downloadedTracks, showToast, t]);
 
   const handleTogglePlay = useCallback(() => {
     if (!activeTrack) {
@@ -1814,6 +1875,7 @@ export default function App() {
                           isActive={activeTrack?.id === tr.id}
                           isPlaying={isPlaying}
                           isLiked={likedIds.has(tr.id)}
+                          isDownloaded={downloadedTrackIds.has(tr.id)}
                           onPlay={(trackItem) =>
                             playTrack(trackItem, visibleSearchTracks)
                           }
@@ -1969,6 +2031,7 @@ export default function App() {
                             isActive={activeTrack?.id === tr.id}
                             isPlaying={isPlaying}
                             isLiked={likedIds.has(tr.id)}
+                            isDownloaded={downloadedTrackIds.has(tr.id)}
                             onPlay={(item) => playTrack(item, ytLikedTracks)}
                             onToggleLike={handleToggleLike}
                             onOpenMenu={setMenuTrack}
@@ -2194,6 +2257,7 @@ export default function App() {
                         isActive={activeTrack?.id === track.id}
                         isPlaying={isPlaying}
                         isLiked={likedIds.has(track.id)}
+                        isDownloaded={downloadedTrackIds.has(track.id)}
                         onPlay={(tr) => playTrack(tr, activeHomeTracks)}
                         onToggleLike={handleToggleLike}
                         onOpenMenu={setMenuTrack}
@@ -2339,6 +2403,7 @@ export default function App() {
                         isActive={activeTrack?.id === track.id}
                         isPlaying={isPlaying}
                         isLiked={likedIds.has(track.id)}
+                        isDownloaded={downloadedTrackIds.has(track.id)}
                         onPlay={(tr) => playTrack(tr, homeFeed.globalHits)}
                         onToggleLike={handleToggleLike}
                         onOpenMenu={setMenuTrack}
@@ -2433,6 +2498,10 @@ export default function App() {
                   {
                     id: 'liked' as const,
                     label: t.tabLiked(likedTracks.length),
+                  },
+                  {
+                    id: 'downloads' as const,
+                    label: t.tabDownloads(downloadedTracks.length),
                   },
                   {
                     id: 'playlists' as const,
@@ -2641,6 +2710,7 @@ export default function App() {
                                 isActive={activeTrack?.id === tr.id}
                                 isPlaying={isPlaying}
                                 isLiked={likedIds.has(tr.id)}
+                                isDownloaded={downloadedTrackIds.has(tr.id)}
                                 onPlay={(item) => playTrack(item, ytLikedTracks)}
                                 onToggleLike={handleToggleLike}
                                 onOpenMenu={setMenuTrack}
@@ -2717,6 +2787,7 @@ export default function App() {
                           isActive={activeTrack?.id === tr.id}
                           isPlaying={isPlaying}
                           isLiked={true}
+                          isDownloaded={downloadedTrackIds.has(tr.id)}
                           onPlay={(item) => playTrack(item, likedTracks)}
                           onToggleLike={handleToggleLike}
                           onOpenMenu={setMenuTrack}
@@ -2793,9 +2864,83 @@ export default function App() {
                           isActive={activeTrack?.id === tr.id}
                           isPlaying={isPlaying}
                           isLiked={likedIds.has(tr.id)}
+                          isDownloaded={downloadedTrackIds.has(tr.id)}
                           onPlay={(item) => playTrack(item, localTracks)}
                           onToggleLike={handleToggleLike}
                           onOpenMenu={setMenuTrack}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {librarySubTab === 'downloads' && (
+                <div className="space-y-4">
+                  {downloadedTracks.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-white/[0.06]">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            playTrack(downloadedTracks[0], downloadedTracks)
+                          }
+                          className="min-h-[40px] px-4 rounded-xl bg-[#ff0033] text-white text-xs sm:text-sm font-semibold hover:bg-[#e6002e] transition-colors flex items-center gap-2"
+                        >
+                          <Play className="h-4 w-4 fill-current" />
+                          <span>{t.playAll}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const shuffled = [...downloadedTracks].sort(
+                              () => Math.random() - 0.5
+                            );
+                            playTrack(shuffled[0], shuffled);
+                          }}
+                          className="min-h-[40px] px-3.5 rounded-xl bg-white/[0.08] text-zinc-200 text-xs sm:text-sm font-medium hover:bg-white/[0.14] transition-colors flex items-center gap-2"
+                        >
+                          <Shuffle className="h-4 w-4" />
+                          <span>{t.shuffle}</span>
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleClearAllDownloads()}
+                        className="text-xs text-zinc-400 hover:text-red-400 transition-colors py-1.5 px-2.5 rounded-lg hover:bg-white/[0.05]"
+                      >
+                        {t.deleteAllDownloads}
+                      </button>
+                    </div>
+                  )}
+
+                  {downloadedTracks.length === 0 ? (
+                    <div className="rounded-2xl bg-[#121216] border border-white/[0.06] py-14 px-4 text-center space-y-3">
+                      <ArrowDownToLine className="h-8 w-8 mx-auto text-emerald-400" />
+                      <p className="text-sm text-zinc-300 max-w-md mx-auto">
+                        {t.emptyDownloadsHint}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-1">
+                      {downloadedTracks.map((tr, idx) => (
+                        <TrackRow
+                          key={tr.id}
+                          track={tr}
+                          index={idx}
+                          isActive={activeTrack?.id === tr.id}
+                          isPlaying={isPlaying}
+                          isLiked={likedIds.has(tr.id)}
+                          isDownloaded={true}
+                          onPlay={(item) => playTrack(item, downloadedTracks)}
+                          onToggleLike={handleToggleLike}
+                          onOpenMenu={setMenuTrack}
+                          onInspectArtist={(item) =>
+                            void inspectArtistChannel({
+                              videoId: item.youtubeId,
+                              artist: item.artist,
+                            })
+                          }
                         />
                       ))}
                     </div>
@@ -3101,6 +3246,7 @@ export default function App() {
           volume={volume}
           isMuted={isMuted}
           isLiked={likedIds.has(activeTrack.id)}
+          isDownloaded={downloadedTrackIds.has(activeTrack.id)}
           shuffle={shuffle}
           repeatMode={repeatMode}
           queue={queue}
@@ -3117,6 +3263,7 @@ export default function App() {
           onVolumeChange={handleVolumeChange}
           onToggleMute={handleToggleMute}
           onToggleLike={handleToggleLike}
+          onToggleDownload={handleToggleDownload}
           onToggleShuffle={() => setShuffle((s) => !s)}
           onCycleRepeat={() =>
             setRepeatMode((m) =>
@@ -3167,11 +3314,13 @@ export default function App() {
       <TrackActionSheet
         track={menuTrack}
         isLiked={menuTrack ? likedIds.has(menuTrack.id) : false}
+        isDownloaded={menuTrack ? downloadedTrackIds.has(menuTrack.id) : false}
         onClose={() => setMenuTrack(null)}
         onPlayNext={handlePlayNext}
         onAddToQueue={handleAddToQueue}
         onStartRadio={(tr) => void handleStartRadio(tr)}
         onToggleLike={handleToggleLike}
+        onToggleDownload={handleToggleDownload}
         onOpenPlaylistPicker={(tr) => setPickerTrack(tr)}
         onShare={handleShareTrack}
         onInspectChannel={(tr) =>
@@ -3196,6 +3345,7 @@ export default function App() {
         activeTrackId={activeTrack?.id || null}
         isPlaying={isPlaying}
         likedTrackIds={likedIds}
+        downloadedTrackIds={downloadedTrackIds}
         onClose={() => setSelectedPlaylist(null)}
         onPlayList={(plTracks, doShuffle) => {
           if (plTracks.length === 0) return;
@@ -3225,6 +3375,7 @@ export default function App() {
         activeTrackId={activeTrack?.id || null}
         isPlaying={isPlaying}
         likedTrackIds={likedIds}
+        downloadedTrackIds={downloadedTrackIds}
         onClose={() => setIsChannelModalOpen(false)}
         onPlayTrack={(tr, list) => playTrack(tr, list)}
         onToggleLike={handleToggleLike}
