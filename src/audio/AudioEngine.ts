@@ -80,12 +80,41 @@ class NaghamAudioEngine {
           this.forceBackgroundPlay();
         }
       });
-      // Aggressive background interval guard for browsers suspending timers/iframes
       window.setInterval(() => {
         if (document.hidden && this.activeTrack && this.isPlayingState) {
           this.forceBackgroundPlay();
         }
       }, 350);
+    }
+
+    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.setActionHandler('play', () => {
+          this.play();
+          this.onPlayStateChange?.(true);
+        });
+        navigator.mediaSession.setActionHandler('pause', () => {
+          this.pause();
+          this.onPlayStateChange?.(false);
+        });
+        navigator.mediaSession.setActionHandler('stop', () => {
+          this.pause();
+          this.onPlayStateChange?.(false);
+        });
+        navigator.mediaSession.setActionHandler('previoustrack', () => {
+          // Handled via App level callbacks
+        });
+        navigator.mediaSession.setActionHandler('nexttrack', () => {
+          // Handled via App level callbacks
+        });
+        navigator.mediaSession.setActionHandler('seekto', (details) => {
+          if (typeof details.seekTime === 'number') {
+            this.seek(details.seekTime);
+          }
+        });
+      } catch {
+        // Ignore
+      }
     }
   }
 
