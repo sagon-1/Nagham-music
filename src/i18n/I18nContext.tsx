@@ -196,6 +196,12 @@ export interface Translations {
   channelInspectBtn: string;
   channelNotFoundError: string;
   ytEmbedRestrictedToast: string;
+  downloadTrack: string;
+  downloadingTrack: string;
+  downloadedTrack: string;
+  downloadOfflineToast: (title: string) => string;
+  removeOfflineToast: (title: string) => string;
+  offlineDownloadsTitle: string;
   languageLabel: string;
 }
 
@@ -390,6 +396,12 @@ const AR: Translations = {
   channelInspectBtn: 'فحص القناة',
   channelNotFoundError: 'تعذر العثور على قناة لهذا المغني، جرّب اسماً أوضح.',
   ytEmbedRestrictedToast: 'هذا الفيديو مقيد التضمين على يوتيوب — يتم الانتقال للتالي',
+  downloadTrack: 'تحميل للاستماع بدون إنترنت',
+  downloadingTrack: 'جاري التحميل...',
+  downloadedTrack: 'محمل بدون إنترنت',
+  downloadOfflineToast: (title) => `تم تحميل "${title}" للاستماع بدون إنترنت`,
+  removeOfflineToast: (title) => `تمت إزالة التحميل لـ "${title}"`,
+  offlineDownloadsTitle: 'التنزيلات المحفوظة',
   languageLabel: 'اللغة',
 };
 
@@ -596,6 +608,12 @@ const FR: Translations = {
   channelInspectBtn: 'Inspecter',
   channelNotFoundError: 'Chaîne introuvable pour cet artiste. Essayez un autre nom.',
   ytEmbedRestrictedToast: 'Cette vidéo ne peut pas être intégrée — passage au titre suivant',
+  downloadTrack: 'Télécharger pour écouter hors-ligne',
+  downloadingTrack: 'Téléchargement...',
+  downloadedTrack: 'Téléchargé hors-ligne',
+  downloadOfflineToast: (title) => `"${title}" téléchargé pour écoute hors-ligne`,
+  removeOfflineToast: (title) => `Téléchargement retiré pour "${title}"`,
+  offlineDownloadsTitle: 'Titres téléchargés',
   languageLabel: 'Langue',
 };
 
@@ -794,6 +812,12 @@ const EN: Translations = {
   channelInspectBtn: 'Inspect',
   channelNotFoundError: 'Could not find a YouTube channel for this artist.',
   ytEmbedRestrictedToast: 'This video cannot be embedded — skipping to next track',
+  downloadTrack: 'Download for offline playback',
+  downloadingTrack: 'Downloading...',
+  downloadedTrack: 'Downloaded offline',
+  downloadOfflineToast: (title) => `Downloaded "${title}" for offline playback`,
+  removeOfflineToast: (title) => `Removed offline download for "${title}"`,
+  offlineDownloadsTitle: 'Offline Downloads',
   languageLabel: 'Language',
 };
 
