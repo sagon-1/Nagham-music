@@ -1,0 +1,6 @@
+{
+  "name": "نغم — Nagham Music",
+  "description": "تطبيق موسيقى ليلي متكامل بتصميم مخصص للهواتف الذكية وقابل للتثبيت كتطبيق مستقل",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
