@@ -73,6 +73,72 @@ class NaghamAudioEngine {
   private volume = 0.85;
   private isMuted = false;
 
+  constructor() {
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && this.activeTrack && this.isPlayingState) {
+          this.forceBackgroundPlay();
+        }
+      });
+      // Aggressive background interval guard for browsers suspending timers/iframes
+      window.setInterval(() => {
+        if (document.hidden && this.activeTrack && this.isPlayingState) {
+          this.forceBackgroundPlay();
+        }
+      }, 350);
+    }
+  }
+
+  private forceBackgroundPlay() {
+    if (!this.activeTrack || !this.isPlayingState) return;
+    if (this.ctx && this.ctx.state === 'suspended') {
+      void this.ctx.resume().catch(() => undefined);
+    }
+    if (this.activeTrack.isLocal && this.htmlAudio && this.htmlAudio.paused) {
+      void this.htmlAudio.play().catch(() => undefined);
+    }
+    if (this.activeTrack.source === 'youtube' && this.ytPlayer && this.ytReady) {
+      try {
+        const ps = window.YT?.PlayerState;
+        if (ps && this.ytPlayer.getPlayerState() !== ps.PLAYING) {
+          this.ytPlayer.playVideo();
+        }
+      } catch {
+        // Ignore
+      }
+    }
+  }
+
+  private setMediaPlaybackState(state: 'playing' | 'paused' | 'none') {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    try {
+      navigator.mediaSession.playbackState = state;
+    } catch {
+      // Ignore
+    }
+  }
+
+  private syncMediaPositionState(currentTime: number, totalDuration: number) {
+    if (
+      typeof navigator === 'undefined' ||
+      !('mediaSession' in navigator) ||
+      typeof navigator.mediaSession.setPositionState !== 'function'
+    ) {
+      return;
+    }
+    if (!Number.isFinite(totalDuration) || totalDuration <= 0) return;
+    const clampedPos = Math.max(0, Math.min(currentTime, totalDuration));
+    try {
+      navigator.mediaSession.setPositionState({
+        duration: totalDuration,
+        playbackRate: 1,
+        position: clampedPos,
+      });
+    } catch {
+      // Ignore
+    }
+  }
+
   // Synth scheduling state
   private synthElapsed = 0;
   private lastTickPerf = 0;
@@ -178,6 +244,7 @@ class NaghamAudioEngine {
 
           if (event.data === PS.PLAYING) {
             this.isPlayingState = true;
+            this.setMediaPlaybackState('playing');
             this.ytPlayer?.setVolume(Math.round(this.volume * 100));
             if (this.isMuted) {
               this.ytPlayer?.mute();
@@ -188,6 +255,7 @@ class NaghamAudioEngine {
             this.startYouTubePoll();
           } else if (event.data === PS.PAUSED) {
             this.isPlayingState = false;
+            this.setMediaPlaybackState('paused');
             this.onPlayStateChange?.(false);
             this.stopYouTubePoll();
           } else if (event.data === PS.ENDED) {
@@ -200,9 +268,10 @@ class NaghamAudioEngine {
         onError: () => {
           if (!this.activeTrack || this.activeTrack.source !== 'youtube') return;
           this.isPlayingState = false;
+          this.setMediaPlaybackState('paused');
           this.onPlayStateChange?.(false);
           this.stopYouTubePoll();
-          this.onError?.('هذا الفيديو مقيد التضمين على يوتيوب — يتم الانتقال للتالي');
+          this.onError?.('yt_embed_restricted');
         },
       },
     });
@@ -216,6 +285,7 @@ class NaghamAudioEngine {
         const curr = this.ytPlayer.getCurrentTime() || 0;
         const dur = this.ytPlayer.getDuration() || this.activeTrack.duration;
         this.onTimeUpdate?.(curr, dur);
+        this.syncMediaPositionState(curr, dur);
       } catch {
         // Ignore transient player state reads
       }
@@ -328,8 +398,15 @@ class NaghamAudioEngine {
     this.synthElapsed = 0;
     this.stepIndex = 0;
 
+    if (autoPlay) {
+      this.setMediaPlaybackState('playing');
+    } else {
+      this.setMediaPlaybackState('paused');
+    }
+
     if (track.source === 'youtube' && track.youtubeId) {
       this.onTimeUpdate?.(0, track.duration);
+      this.syncMediaPositionState(0, track.duration);
       if (this.ytPlayer && this.ytReady) {
         if (autoPlay) {
           this.ytPlayer.loadVideoById(track.youtubeId);
@@ -359,6 +436,8 @@ class NaghamAudioEngine {
     if (!this.htmlAudio) {
       this.htmlAudio = new Audio();
       this.htmlAudio.crossOrigin = 'anonymous';
+      this.htmlAudio.setAttribute('playsinline', 'true');
+      this.htmlAudio.preload = 'auto';
       this.htmlAudio.onended = () => {
         this.isPlayingState = false;
         this.onEnded?.();
@@ -369,6 +448,7 @@ class NaghamAudioEngine {
             ? this.htmlAudio.duration
             : this.activeTrack.duration;
           this.onTimeUpdate?.(this.htmlAudio.currentTime, dur);
+          this.syncMediaPositionState(this.htmlAudio.currentTime, dur);
         }
       };
     }
@@ -388,12 +468,14 @@ class NaghamAudioEngine {
     if (autoPlay) {
       void this.htmlAudio.play().then(() => {
         this.isPlayingState = true;
+        this.setMediaPlaybackState('playing');
       });
     }
   }
 
   public play() {
     if (!this.activeTrack) return;
+    this.setMediaPlaybackState('playing');
 
     if (this.activeTrack.source === 'youtube' && this.activeTrack.youtubeId) {
       if (this.ytPlayer && this.ytReady) {
@@ -427,6 +509,8 @@ class NaghamAudioEngine {
 
   public pause() {
     this.isPlayingState = false;
+    this.setMediaPlaybackState('paused');
+
     if (this.activeTrack?.source === 'youtube' && this.ytPlayer && this.ytReady) {
       this.ytPlayer.pauseVideo();
       this.stopYouTubePoll();
@@ -445,12 +529,14 @@ class NaghamAudioEngine {
     if (this.activeTrack.source === 'youtube' && this.ytPlayer && this.ytReady) {
       this.ytPlayer.seekTo(clamped, true);
       this.onTimeUpdate?.(clamped, this.activeTrack.duration);
+      this.syncMediaPositionState(clamped, this.activeTrack.duration);
       return;
     }
 
     if (this.activeTrack.isLocal && this.htmlAudio) {
       this.htmlAudio.currentTime = clamped;
       this.onTimeUpdate?.(clamped, this.activeTrack.duration);
+      this.syncMediaPositionState(clamped, this.activeTrack.duration);
       return;
     }
 
@@ -461,6 +547,7 @@ class NaghamAudioEngine {
       this.stepIndex = Math.floor(clamped / sixteenthSec);
     }
     this.onTimeUpdate?.(clamped, this.activeTrack.duration);
+    this.syncMediaPositionState(clamped, this.activeTrack.duration);
   }
 
   private stopInternal() {
@@ -773,9 +860,16 @@ class NaghamAudioEngine {
         artist: track.artist,
         album: track.album,
         artwork: track.coverImage
-          ? [{ src: track.coverImage, sizes: '480x360', type: 'image/jpeg' }]
-          : [{ src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' }],
+          ? [
+              { src: track.coverImage, sizes: '480x360', type: 'image/jpeg' },
+              { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+            ]
+          : [
+              { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+              { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+            ],
       });
+      this.syncMediaPositionState(0, track.duration);
     } catch {
       // Ignore unsupported environments
     }

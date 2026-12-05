@@ -21,18 +21,18 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'نغم — Nagham Music',
-          short_name: 'نغم',
+          name: 'Nagham Music — نغم',
+          short_name: 'Nagham',
           description:
-            'تطبيق موسيقى ليلي أنيق بتجربة استماع متكاملة وقابل للتثبيت كتطبيق مستقل على الهاتف',
+            'Application musicale nocturne élégante, installable en application autonome avec YouTube et YouTube Music.',
           theme_color: '#030305',
           background_color: '#030305',
           display: 'standalone',
           orientation: 'portrait-primary',
           start_url: '/',
           scope: '/',
-          dir: 'rtl',
-          lang: 'ar',
+          dir: 'ltr',
+          lang: 'fr',
           categories: ['music', 'entertainment'],
           prefer_related_applications: false,
           icons: [

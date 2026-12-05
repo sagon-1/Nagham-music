@@ -94,20 +94,20 @@ type HomeFilterId =
 type SearchPlatformFilter = 'all' | 'ytmusic' | 'youtube';
 
 const QUICK_DISCOVERY_QUERIES = [
-  { label: 'فيروز', query: 'فيروز أجمل الأغاني' },
-  { label: 'عمرو دياب', query: 'عمرو دياب أغاني' },
-  { label: 'شيرين', query: 'شيرين عبد الوهاب أغاني' },
-  { label: 'Cheb Khaled', query: 'Cheb Khaled أغاني' },
-  { label: 'Tamer Hosny', query: 'تامر حسني أغاني' },
-  { label: 'Raï Algérien', query: 'أغاني راي جزائري جديدة' },
-  { label: 'Tarab Classics', query: 'أم كلثوم عبد الحليم طرب' },
-  { label: 'Top Global Hits', query: 'top global music hits official audio' },
-  { label: 'Lo-Fi Beats', query: 'lofi hip hop beats chill' },
-  { label: 'Chill & Relax', query: 'chill acoustic ambient music' },
+  { label: 'Fairuz', labelAr: 'فيروز', query: 'فيروز أجمل الأغاني' },
+  { label: 'Amr Diab', labelAr: 'عمرو دياب', query: 'عمرو دياب أغاني' },
+  { label: 'Sherine', labelAr: 'شيرين', query: 'شيرين عبد الوهاب أغاني' },
+  { label: 'Cheb Khaled', labelAr: 'الشاب خالد', query: 'Cheb Khaled أغاني' },
+  { label: 'Tamer Hosny', labelAr: 'تامر حسني', query: 'تامر حسني أغاني' },
+  { label: 'Raï Algérien', labelAr: 'راي جزائري', query: 'أغاني راي جزائري جديدة' },
+  { label: 'Tarab Classics', labelAr: 'طرب وكلاسيك', query: 'أم كلثوم عبد الحليم طرب' },
+  { label: 'Top Global Hits', labelAr: 'نجاحات عالمية', query: 'top global music hits official audio' },
+  { label: 'Lo-Fi Beats', labelAr: 'لو-فاي', query: 'lofi hip hop beats chill' },
+  { label: 'Chill & Relax', labelAr: 'استرخاء', query: 'chill acoustic ambient music' },
 ];
 
 export default function App() {
-  const { dir, t } = useI18n();
+  const { lang, dir, t } = useI18n();
   const isRtl = dir === 'rtl';
 
   const [savedTracksMap, setSavedTracksMap] = useState<Record<string, Track>>(
@@ -874,6 +874,25 @@ export default function App() {
     playTrack(queue[prevIdx]);
   }, [activeTrack, currentTime, playTrack, queue]);
 
+  const handleMediaPlay = useCallback(() => {
+    if (!activeTrack) {
+      const first = homeFeed.trendingArabic[0] || INITIAL_TRACKS[0];
+      playTrack(first);
+      return;
+    }
+    if (currentTime === 0 && activeTrack.source !== 'youtube') {
+      audioEngine.loadAndPlay(activeTrack, true);
+    } else {
+      audioEngine.play();
+    }
+    setIsPlaying(true);
+  }, [activeTrack, currentTime, homeFeed.trendingArabic, playTrack]);
+
+  const handleMediaPause = useCallback(() => {
+    audioEngine.pause();
+    setIsPlaying(false);
+  }, []);
+
   useEffect(() => {
     audioEngine.setCallbacks(
       (time, dur) => {
@@ -887,17 +906,20 @@ export default function App() {
         setIsPlaying(playing);
       },
       (errMsg) => {
-        showToast(errMsg);
+        showToast(
+          errMsg === 'yt_embed_restricted' ? t.ytEmbedRestrictedToast : errMsg
+        );
         handleNext();
       }
     );
-  }, [handleNext, showToast]);
+  }, [handleNext, showToast, t.ytEmbedRestrictedToast]);
 
   useEffect(() => {
     if (!('mediaSession' in navigator)) return;
     try {
-      navigator.mediaSession.setActionHandler('play', handleTogglePlay);
-      navigator.mediaSession.setActionHandler('pause', handleTogglePlay);
+      navigator.mediaSession.setActionHandler('play', handleMediaPlay);
+      navigator.mediaSession.setActionHandler('pause', handleMediaPause);
+      navigator.mediaSession.setActionHandler('stop', handleMediaPause);
       navigator.mediaSession.setActionHandler('nexttrack', handleNext);
       navigator.mediaSession.setActionHandler('previoustrack', handlePrev);
       navigator.mediaSession.setActionHandler('seekto', (details) => {
@@ -905,10 +927,25 @@ export default function App() {
           audioEngine.seek(details.seekTime);
         }
       });
+      navigator.mediaSession.setActionHandler('seekbackward', (details) => {
+        const offset = details.seekOffset ?? 10;
+        audioEngine.seek(Math.max(0, currentTime - offset));
+      });
+      navigator.mediaSession.setActionHandler('seekforward', (details) => {
+        const offset = details.seekOffset ?? 10;
+        audioEngine.seek(Math.min(duration || 0, currentTime + offset));
+      });
     } catch {
       // Ignore
     }
-  }, [handleNext, handlePrev, handleTogglePlay]);
+  }, [
+    currentTime,
+    duration,
+    handleMediaPause,
+    handleMediaPlay,
+    handleNext,
+    handlePrev,
+  ]);
 
   useEffect(() => {
     if (sleepMinutesLeft === null) return;
@@ -1297,10 +1334,10 @@ export default function App() {
                 position: 'fixed',
                 bottom: '96px',
                 left: '12px',
-                width: '112px',
-                height: '64px',
+                width: '160px',
+                height: '90px',
                 zIndex: -10,
-                opacity: 0,
+                opacity: 0.01,
                 pointerEvents: 'none',
               }
         }
@@ -1685,7 +1722,7 @@ export default function App() {
                       onClick={() => void executeCombinedSearch(item.query)}
                       className="min-h-[36px] px-3.5 rounded-xl bg-[#14141a] border border-white/[0.07] text-xs font-medium text-zinc-300 hover:bg-white/[0.1] hover:text-white whitespace-nowrap shrink-0 transition-colors"
                     >
-                      {item.label}
+                      {lang === 'ar' ? item.labelAr : item.label}
                     </button>
                   ))}
                 </div>
@@ -2282,7 +2319,7 @@ export default function App() {
                       onClick={() => void executeCombinedSearch(item.query)}
                       className="min-h-[60px] rounded-2xl px-4 py-3 text-start bg-[#121216] border border-white/[0.08] text-sm font-bold text-zinc-100 hover:bg-[#1a1a22] hover:border-white/20 transition-colors"
                     >
-                      {item.label}
+                      {lang === 'ar' ? item.labelAr : item.label}
                     </button>
                   ))}
                 </div>

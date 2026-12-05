@@ -9,7 +9,7 @@ import React, {
 
 export type AppLanguage = 'ar' | 'fr' | 'en';
 
-const STORAGE_LANG_KEY = 'nagham_lang_v1';
+const STORAGE_LANG_KEY = 'nagham_lang_v2';
 
 export interface Translations {
   appName: string;
@@ -195,6 +195,7 @@ export interface Translations {
   channelInspectPlaceholder: string;
   channelInspectBtn: string;
   channelNotFoundError: string;
+  ytEmbedRestrictedToast: string;
   languageLabel: string;
 }
 
@@ -388,6 +389,7 @@ const AR: Translations = {
   channelInspectPlaceholder: 'اكتب اسم مغني أو قناة يوتيوب لفحصها (مثال: عمرو دياب، فيروز)...',
   channelInspectBtn: 'فحص القناة',
   channelNotFoundError: 'تعذر العثور على قناة لهذا المغني، جرّب اسماً أوضح.',
+  ytEmbedRestrictedToast: 'هذا الفيديو مقيد التضمين على يوتيوب — يتم الانتقال للتالي',
   languageLabel: 'اللغة',
 };
 
@@ -593,6 +595,7 @@ const FR: Translations = {
   channelInspectPlaceholder: 'Nom du chanteur ou de la chaîne YouTube à inspecter...',
   channelInspectBtn: 'Inspecter',
   channelNotFoundError: 'Chaîne introuvable pour cet artiste. Essayez un autre nom.',
+  ytEmbedRestrictedToast: 'Cette vidéo ne peut pas être intégrée — passage au titre suivant',
   languageLabel: 'Langue',
 };
 
@@ -790,6 +793,7 @@ const EN: Translations = {
   channelInspectPlaceholder: 'Enter singer or YouTube channel name to inspect...',
   channelInspectBtn: 'Inspect',
   channelNotFoundError: 'Could not find a YouTube channel for this artist.',
+  ytEmbedRestrictedToast: 'This video cannot be embedded — skipping to next track',
   languageLabel: 'Language',
 };
 
@@ -807,10 +811,10 @@ interface I18nContextValue {
 }
 
 const I18nContext = createContext<I18nContextValue>({
-  lang: 'ar',
-  dir: 'rtl',
+  lang: 'fr',
+  dir: 'ltr',
   setLang: () => undefined,
-  t: AR,
+  t: FR,
 });
 
 export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({
@@ -825,7 +829,7 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch {
       // Ignore storage errors
     }
-    return 'ar';
+    return 'fr';
   });
 
   const dir: 'rtl' | 'ltr' = lang === 'ar' ? 'rtl' : 'ltr';
